@@ -17,7 +17,7 @@ def test_api():
     try:
         response = requests.post(
             f"{BASE_URL}/api/auth/register/",
-            json={"username": "testuser", "email": "test@example.com", "password": "testpass123"}
+            json={"username": "testuser1", "email": "test1@example.com", "password": "testpass123"}
         )
         if response.status_code == 201:
             print("✅ User registration successful")
@@ -33,7 +33,7 @@ def test_api():
     try:
         response = requests.post(
             f"{BASE_URL}/api/auth/signin/",
-            json={"username": "testuser", "password": "testpass123"}
+            json={"username": "testuser1", "password": "testpass123"}
         )
         if response.status_code == 200:
             token_data = response.json()

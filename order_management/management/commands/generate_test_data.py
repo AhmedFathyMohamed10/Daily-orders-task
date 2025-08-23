@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import Sum, Subquery, OuterRef
 from order_management.models import Customer, Product, Order, OrderItem
 import random
 from decimal import Decimal
@@ -12,8 +13,8 @@ class Command(BaseCommand):
         parser.add_argument(
             '--customers',
             type=int,
-            default=1000,
-            help='Number of customers to create (default: 1000)'
+            default=30,
+            help='Number of customers to create (default: 30)'
         )
         parser.add_argument(
             '--products',
@@ -24,8 +25,8 @@ class Command(BaseCommand):
         parser.add_argument(
             '--orders',
             type=int,
-            default=100000,
-            help='Number of orders to create (default: 100000)'
+            default=10000,
+            help='Number of orders to create (default: 10000)'
         )
 
     def handle(self, *args, **options):
@@ -84,12 +85,13 @@ class Command(BaseCommand):
                     customer = random.choice(customers)
                     order = Order(
                         customer=customer,
-                        status=random.choice(['pending', 'processing', 'shipped', 'delivered'])
+                        status=random.choice(['pending', 'processing', 'shipped', 'delivered']),
+                        total_amount=0  # Will be updated after items are created
                     )
                     orders_to_create.append(order)
                 
                 # Bulk create orders
-                Order.objects.bulk_create(orders_to_create)
+                created_orders = Order.objects.bulk_create(orders_to_create)
                 self.stdout.write(
                     self.style.SUCCESS(f'Created {num_orders} orders')
                 )
@@ -97,7 +99,7 @@ class Command(BaseCommand):
                 # Generate order items
                 self.stdout.write('Creating order items...')
                 order_items_to_create = []
-                for order in Order.objects.all():
+                for order in created_orders:
                     num_items = random.randint(1, 5)
                     for _ in range(num_items):
                         product = random.choice(products)
@@ -119,13 +121,17 @@ class Command(BaseCommand):
                     self.style.SUCCESS(f'Created {len(order_items_to_create)} order items')
                 )
 
-                # Update order totals
+                # Update order totals efficiently using a single query
                 self.stdout.write('Updating order totals...')
-                for order in Order.objects.all():
-                    total = sum(item.total_price for item in order.items.all())
-                    order.total_amount = total
-                
-                Order.objects.bulk_update(Order.objects.all(), ['total_amount'])
+                from django.db.models import Sum
+                Order.objects.update(
+                    total_amount=Subquery(
+                        OrderItem.objects.filter(order=OuterRef('pk'))
+                        .values('order')
+                        .annotate(total=Sum('total_price'))
+                        .values('total')
+                    )
+                )
                 
                 self.stdout.write(
                     self.style.SUCCESS('Successfully updated all order totals')

@@ -51,6 +51,11 @@ class Order(models.Model):
     def __str__(self):
         return f"Order {self.id} - {self.customer.name}"
 
+    def update_total_amount(self):
+        """Update the total amount of the order based on its items"""
+        self.total_amount = sum(item.total_price for item in self.items.all())
+        self.save(update_fields=['total_amount'])
+
     class Meta:
         ordering = ['-order_date']
 

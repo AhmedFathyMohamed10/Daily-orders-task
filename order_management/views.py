@@ -2,7 +2,8 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.db.models import Sum, Count, Avg, Q
+from django.db.models import Sum, Count, Avg, Q, F, OuterRef, Subquery, DecimalField
+from django.db.models.functions import Coalesce
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from django.core.cache import cache
@@ -14,6 +15,7 @@ from .serializers import (
     CustomerSerializer, ProductSerializer, OrderSerializer, 
     OrderCreateSerializer, TopProductSerializer, DailySalesSerializer
 )
+from rest_framework.pagination import PageNumberPagination
 
 
 class UserRegistrationView(APIView):
@@ -126,27 +128,82 @@ class ProductViewSet(viewsets.ModelViewSet):
 
 
 class OrderViewSet(viewsets.ModelViewSet):
-    queryset = Order.objects.select_related('customer').prefetch_related('items__product')
     serializer_class = OrderSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = PageNumberPagination
+    page_size = 10
+
+    def get_queryset(self):
+        return Order.objects.select_related('customer').prefetch_related(
+            'items',
+            'items__product'
+        ).order_by('-created_at')
+
+    def list(self, request, *args, **kwargs):
+        # Get base queryset with all needed relations
+        queryset = self.get_queryset()
+        
+        # Calculate totals using a subquery
+        from django.db.models import OuterRef, Subquery, DecimalField
+        from django.db.models.functions import Coalesce
+        
+        # Subquery to calculate total for each order
+        totals_subquery = OrderItem.objects.filter(order=OuterRef('pk'))\
+            .values('order')\
+            .annotate(total=Sum('total_price'))\
+            .values('total')
+
+        # Update all orders with their calculated totals
+        Order.objects.all().update(
+            total_amount=Coalesce(
+                Subquery(totals_subquery, output_field=DecimalField()),
+                0,
+                output_field=DecimalField()
+            )
+        )
+        
+        # Now get the paginated results with updated totals
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        # Update total before returning single order
+        instance.update_total_amount()
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
 
     def get_serializer_class(self):
         if self.action == 'create':
             return OrderCreateSerializer
         return OrderSerializer
 
-    @action(detail=False, methods=['get'])
-    def list_orders(self, request):
-        """List all orders with customer info, products, and total amount"""
-        orders = self.get_queryset()
+    def list(self, request, *args, **kwargs):
+        """Override list method for better performance"""
+        queryset = self.get_queryset()
+        page = self.paginate_queryset(queryset)
         
-        # Pagination
-        page = self.paginate_queryset(orders)
         if page is not None:
-            serializer = self.get_serializer(page, many=True)
+            # Get IDs of orders in current page
+            order_ids = [order.id for order in page]
+            
+            # Fetch orders with related data and total amount for just this page
+            orders = Order.objects.filter(id__in=order_ids)\
+                .select_related('customer')\
+                .prefetch_related('items__product')\
+                .annotate(
+                    total_amount=Sum('items__total_price')
+                )
+            
+            serializer = self.get_serializer(orders, many=True)
             return self.get_paginated_response(serializer.data)
         
-        serializer = self.get_serializer(orders, many=True)
+        serializer = self.get_serializer(queryset, many=True)
         return Response(serializer.data)
 
     @action(detail=False, methods=['get'])
@@ -165,6 +222,9 @@ class OrderViewSet(viewsets.ModelViewSet):
                 total_revenue=Sum('total_price')
             )\
             .order_by('-total_quantity')[:5]
+        
+        # Convert to list to avoid QuerySet issues
+        top_products = list(top_products)
         
         serializer = TopProductSerializer(top_products, many=True)
         data = serializer.data
@@ -191,6 +251,9 @@ class OrderViewSet(viewsets.ModelViewSet):
                 average_order_value=Avg('total_amount')
             )\
             .order_by('-order_date__date')
+        
+        # Convert to list to avoid QuerySet issues
+        daily_sales = list(daily_sales)
         
         serializer = DailySalesSerializer(daily_sales, many=True)
         data = serializer.data
