@@ -21,7 +21,9 @@ A Django REST API for managing and reporting orders with JWT authentication, opt
 ## API Endpoints
 
 ### Authentication
-- `POST /api/token/` - Get JWT access token
+- `POST /api/auth/register/` - User registration
+- `POST /api/auth/signin/` - User sign-in
+- `POST /api/token/` - Get JWT access token (for existing users)
 - `POST /api/token/refresh/` - Refresh JWT token
 
 ### Customers
@@ -103,7 +105,21 @@ A Django REST API for managing and reporting orders with JWT authentication, opt
 
 ## Usage Examples
 
-### 1. Get JWT Token
+### 1. User Registration
+```bash
+curl -X POST http://localhost:8000/api/auth/register/ \
+  -H "Content-Type: application/json" \
+  -d '{"username": "newuser", "email": "user@example.com", "password": "securepass123"}'
+```
+
+### 2. User Sign-in
+```bash
+curl -X POST http://localhost:8000/api/auth/signin/ \
+  -H "Content-Type: application/json" \
+  -d '{"username": "newuser", "password": "securepass123"}'
+```
+
+### 3. Get JWT Token (for existing users)
 ```bash
 curl -X POST http://localhost:8000/api/token/ \
   -H "Content-Type: application/json" \

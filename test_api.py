@@ -12,23 +12,40 @@ def test_api():
     print("🚀 Testing Django REST API - Orders Management System")
     print("=" * 60)
     
-    # Step 1: Get JWT token
-    print("\n1. Testing JWT Authentication...")
+    # Step 1: Test User Registration
+    print("\n1. Testing User Registration...")
     try:
         response = requests.post(
-            f"{BASE_URL}/api/token/",
-            json={"username": "admin", "password": "admin123"}
+            f"{BASE_URL}/api/auth/register/",
+            json={"username": "testuser", "email": "test@example.com", "password": "testpass123"}
+        )
+        if response.status_code == 201:
+            print("✅ User registration successful")
+            print("   New user created: testuser")
+        else:
+            print(f"❌ User registration failed: {response.status_code}")
+            print(f"   Response: {response.text}")
+    except Exception as e:
+        print(f"❌ User registration error: {e}")
+    
+    # Step 2: Test User Sign-in
+    print("\n2. Testing User Sign-in...")
+    try:
+        response = requests.post(
+            f"{BASE_URL}/api/auth/signin/",
+            json={"username": "testuser", "password": "testpass123"}
         )
         if response.status_code == 200:
             token_data = response.json()
-            access_token = token_data['access']
-            print("✅ JWT authentication successful")
+            access_token = token_data['tokens']['access']
+            print("✅ User sign-in successful")
             print(f"   Access token: {access_token[:50]}...")
         else:
-            print(f"❌ JWT authentication failed: {response.status_code}")
+            print(f"❌ User sign-in failed: {response.status_code}")
+            print(f"   Response: {response.text}")
             return
     except Exception as e:
-        print(f"❌ JWT authentication error: {e}")
+        print(f"❌ User sign-in error: {e}")
         return
     
     # Set headers for authenticated requests
@@ -37,8 +54,8 @@ def test_api():
         "Content-Type": "application/json"
     }
     
-    # Step 2: Test customers endpoint
-    print("\n2. Testing Customers API...")
+    # Step 3: Test customers endpoint
+    print("\n3. Testing Customers API...")
     try:
         response = requests.get(f"{BASE_URL}/api/customers/", headers=headers)
         if response.status_code == 200:
@@ -50,8 +67,8 @@ def test_api():
     except Exception as e:
         print(f"❌ Customers endpoint error: {e}")
     
-    # Step 3: Test products endpoint
-    print("\n3. Testing Products API...")
+    # Step 4: Test products endpoint
+    print("\n4. Testing Products API...")
     try:
         response = requests.get(f"{BASE_URL}/api/products/", headers=headers)
         if response.status_code == 200:
@@ -63,8 +80,8 @@ def test_api():
     except Exception as e:
         print(f"❌ Products endpoint error: {e}")
     
-    # Step 4: Test orders endpoint
-    print("\n4. Testing Orders API...")
+    # Step 5: Test orders endpoint
+    print("\n5. Testing Orders API...")
     try:
         response = requests.get(f"{BASE_URL}/api/orders/", headers=headers)
         if response.status_code == 200:
@@ -76,8 +93,8 @@ def test_api():
     except Exception as e:
         print(f"❌ Orders endpoint error: {e}")
     
-    # Step 5: Test special endpoints
-    print("\n5. Testing Special Endpoints...")
+    # Step 6: Test special endpoints
+    print("\n6. Testing Special Endpoints...")
     
     # Test top products
     try:
@@ -99,8 +116,8 @@ def test_api():
     except Exception as e:
         print(f"❌ Daily sales endpoint error: {e}")
     
-    # Step 6: Test admin interface
-    print("\n6. Testing Admin Interface...")
+    # Step 7: Test admin interface
+    print("\n7. Testing Admin Interface...")
     try:
         response = requests.get(f"{BASE_URL}/admin/")
         if response.status_code == 200:

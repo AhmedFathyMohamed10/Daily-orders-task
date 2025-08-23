@@ -1,15 +1,116 @@
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from django.db.models import Sum, Count, Avg, Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from django.core.cache import cache
+from django.contrib.auth.models import User
+from django.contrib.auth import authenticate
+from rest_framework_simplejwt.tokens import RefreshToken
 from .models import Customer, Product, Order, OrderItem
 from .serializers import (
     CustomerSerializer, ProductSerializer, OrderSerializer, 
     OrderCreateSerializer, TopProductSerializer, DailySalesSerializer
 )
+
+
+class UserRegistrationView(APIView):
+    """User registration endpoint"""
+    permission_classes = [permissions.AllowAny]
+    
+    def post(self, request):
+        try:
+            username = request.data.get('username')
+            email = request.data.get('email')
+            password = request.data.get('password')
+            
+            # Validate required fields
+            if not username or not email or not password:
+                return Response({
+                    'error': 'Username, email, and password are required'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Check if user already exists
+            if User.objects.filter(username=username).exists():
+                return Response({
+                    'error': 'Username already exists'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            if User.objects.filter(email=email).exists():
+                return Response({
+                    'error': 'Email already exists'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Create user
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password
+            )
+            
+            # Generate JWT tokens
+            refresh = RefreshToken.for_user(user)
+            
+            return Response({
+                'message': 'User registered successfully',
+                'user_id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'tokens': {
+                    'access': str(refresh.access_token),
+                    'refresh': str(refresh)
+                }
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            return Response({
+                'error': f'Registration failed: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class UserSignInView(APIView):
+    """User sign-in endpoint"""
+    permission_classes = [permissions.AllowAny]
+    
+    def post(self, request):
+        try:
+            username = request.data.get('username')
+            password = request.data.get('password')
+            
+            # Validate required fields
+            if not username or not password:
+                return Response({
+                    'error': 'Username and password are required'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Authenticate user
+            user = authenticate(username=username, password=password)
+            
+            if user is None:
+                return Response({
+                    'error': 'Invalid credentials'
+                }, status=status.HTTP_401_UNAUTHORIZED)
+            
+            # Generate JWT tokens
+            refresh = RefreshToken.for_user(user)
+            
+            return Response({
+                'message': 'Sign-in successful',
+                'user_id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'tokens': {
+                    'access': str(refresh.access_token),
+                    'refresh': str(refresh)
+                }
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            return Response({
+                'error': f'Sign-in failed: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class CustomerViewSet(viewsets.ModelViewSet):
