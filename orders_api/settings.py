@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-*+ww9x-&89$wk@1=bchv-as6v4o8!mxvk^i2pmsi86d+qoz@$y
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["ahmedfathy111.pythonanywhere.com"]
 
 # REST Framework settings
 REST_FRAMEWORK = {
