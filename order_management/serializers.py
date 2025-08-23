@@ -56,14 +56,14 @@ class OrderCreateSerializer(serializers.ModelSerializer):
 
 
 class TopProductSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField()
-    product_name = serializers.CharField()
+    product_id = serializers.IntegerField(source='product__id')
+    product_name = serializers.CharField(source='product__name')
     total_quantity = serializers.IntegerField()
     total_revenue = serializers.DecimalField(max_digits=10, decimal_places=2)
 
 
 class DailySalesSerializer(serializers.Serializer):
-    date = serializers.DateField()
+    date = serializers.DateField(source='order_date__date')
     total_orders = serializers.IntegerField()
     total_revenue = serializers.DecimalField(max_digits=10, decimal_places=2)
     average_order_value = serializers.DecimalField(max_digits=10, decimal_places=2)
